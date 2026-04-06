@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Seoul Deli - Mì Cay Premium</title>
+    <!-- Tailwind CSS cho giao diện -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & Babel để chạy code React trực tiếp trên trình duyệt -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Lucide Icons cho biểu tượng -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; scroll-behavior: smooth; }
+        @keyframes fade-in {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in { animation: fade-in 0.5s ease-out forwards; }
+    </style>
+</head>
+<body class="bg-stone-50">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // Dữ liệu thực đơn
+        const MENU_ITEMS = [
+            { id: 1, name: 'Mì Cay Hải Sản Seoul', description: 'Tôm sú bóc vỏ, mực khoanh tươi rói cùng nước dùng bí truyền đậm vị biển cả.', price: 59000, image: 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&q=80&w=800', popular: true },
+            { id: 2, name: 'Mì Cay Bò Mỹ Deli', description: 'Thịt bò Mỹ thái lát mỏng, nấm kim châm và rau củ tươi xanh, nước dùng ngọt thanh.', price: 55000, image: 'https://images.unsplash.com/photo-1552611052-33e04de081de?auto=format&fit=crop&q=80&w=800', popular: true },
+            { id: 3, name: 'Mì Cay Kim Chi Xúc Xích', description: 'Xúc xích Đức xông khói kết hợp với kim chi muối chua kiểu Seoul chính gốc.', price: 49000, image: 'https://images.unsplash.com/photo-1585032226651-759b368d7246?auto=format&fit=crop&q=80&w=800', popular: false },
+            { id: 4, name: 'Mì Cay Thập Cẩm Đặc Biệt', description: 'Full topping: Hải sản, bò, cá viên và trứng lòng đào siêu hấp dẫn.', price: 69000, image: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&q=80&w=800', popular: true },
+            { id: 5, name: 'Mì Cay Gà Cay Phô Mai', description: 'Gà rán giòn rụm phủ lớp sốt cay nồng và lớp phô mai kéo sợi béo ngậy.', price: 55000, image: 'https://images.unsplash.com/photo-1562967914-608f82629710?auto=format&fit=crop&q=80&w=800', popular: false },
+            { id: 6, name: 'Mì Cay Chả Cá Busan', description: 'Chả cá xiên que đặc trưng của vùng biển Busan, dai ngon đậm đà.', price: 49000, image: 'https://images.unsplash.com/photo-1590593162211-f1f556da0dc0?auto=format&fit=crop&q=80&w=800', popular: false },
+        ];
+
+        function App() {
+            const [cart, setCart] = useState([]);
+            const [showToast, setShowToast] = useState(false);
+            const [aiPrompt, setAiPrompt] = useState("");
+            const [aiResult, setAiResult] = useState(null);
+            const [isAiLoading, setIsAiLoading] = useState(false);
+
+            // Khởi tạo icons Lucide
+            useEffect(() => {
+                if (window.lucide) window.lucide.createIcons();
+            }, [aiResult, cart]);
+
+            const addToCart = (item, spiceLevel = null) => {
+                setCart([...cart, { ...item, spiceLevel, cartId: Date.now() }]);
+                setShowToast(true);
+                setTimeout(() => setShowToast(false), 2000);
+            };
+
+            const formatPrice = (p) => p.toLocaleString('vi-VN') + 'đ';
+
+            const fetchAiRecommendation = async () => {
+                if (!aiPrompt.trim()) return;
+                setIsAiLoading(true);
+                setAiResult(null);
+
+                const apiKey = ""; // API key tự động được cung cấp bởi môi trường
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+                const systemPrompt = `Bạn là chuyên gia ẩm thực tại Seoul Deli. Dựa trên tâm trạng khách hàng, hãy gợi ý 1 món từ danh sách ID 1-6 và 1 cấp độ cay 0-7. Trả về JSON: { "dishId": number, "spiceLevel": number, "message": "Lời nhắn hài hước" }`;
+
+                try {
+                    const res = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{ parts: [{ text: aiPrompt }] }],
+                            systemInstruction: { parts: [{ text: systemPrompt }] },
+                            generationConfig: { responseMimeType: "application/json" }
+                        })
+                    });
+                    const data = await res.json();
+                    const content = JSON.parse(data.candidates[0].content.parts[0].text);
+                    setAiResult(content);
+                } catch (e) {
+                    setAiResult({ error: true, message: "AI đang bận, bạn chọn món theo cảm tính nhé!" });
+                } finally {
+                    setIsAiLoading(false);
+                }
+            };
+
+            return (
+                <div className="min-h-screen">
+                    {/* Thông báo thêm giỏ hàng */}
+                    {showToast && (
+                        <div className="fixed top-24 right-6 z-[100] bg-green-600 text-white px-6 py-3 rounded-full shadow-2xl flex items-center space-x-2 animate-bounce font-bold">
+                            <span>✅ Đã thêm vào giỏ hàng Seoul Deli!</span>
+                        </div>
+                    )}
+
+                    {/* Thanh Menu (Navbar) */}
+                    <nav className="fixed w-full z-50 bg-white/90 backdrop-blur-md border-b border-stone-200 py-4 shadow-sm">
+                        <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
+                            <div className="flex items-center space-x-2 cursor-pointer" onClick={() => window.scrollTo(0,0)}>
+                                <div className="bg-red-600 p-2 rounded-xl text-white">
+                                    <i data-lucide="utensils" className="w-5 h-5"></i>
+                                </div>
+                                <span className="text-xl font-black uppercase tracking-tighter">Seoul <span className="text-red-600">Deli</span></span>
+                            </div>
+                            <div className="flex items-center space-x-6 font-bold text-xs uppercase tracking-widest text-stone-600">
+                                <a href="#menu" className="hover:text-red-600 transition-colors hidden md:block">Thực đơn</a>
+                                <a href="#ai" className="text-red-600 bg-red-50 px-4 py-2 rounded-full flex items-center space-x-2">
+                                    <i data-lucide="sparkles" className="w-4 h-4"></i>
+                                    <span className="hidden sm:inline">AI Tư Vấn</span>
+                                </a>
+                                <div className="relative bg-stone-100 p-2 rounded-full cursor-pointer hover:bg-stone-200 transition-colors">
+                                    <i data-lucide="shopping-cart" className="w-5 h-5"></i>
+                                    {cart.length > 0 && (
+                                        <span className="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] w-5 h-5 flex items-center justify-center rounded-full border-2 border-white font-black">
+                                            {cart.length}
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    </nav>
+
+                    {/* Phần Đầu Trang (Hero) */}
+                    <section className="h-screen bg-stone-900 flex items-center justify-center text-center text-white relative px-6 overflow-hidden">
+                        <div className="absolute inset-0 opacity-50">
+                            <img src="https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&q=80&w=1600" className="w-full h-full object-cover scale-110" alt="Background" />
+                        </div>
+                        <div className="relative z-10 max-w-4xl">
+                            <div className="inline-block bg-red-600 text-white text-[10px] font-black px-4 py-2 rounded-full mb-6 uppercase tracking-[0.3em]">The Real Spicy Experience</div>
+                            <h1 className="text-6xl md:text-8xl font-black mb-8 uppercase tracking-tighter italic leading-none">
+                                Đậm Vị <br/><span className="text-red-600">Seoul</span>
+                            </h1>
+                            <p className="text-lg md:text-xl text-stone-300 mb-10 max-w-2xl mx-auto font-medium">Khám phá thế giới mì cay 7 cấp độ tại Seoul Deli - Nơi bản lĩnh thực khách được khẳng định qua từng thìa nước dùng.</p>
+                            <div className="flex flex-col sm:flex-row justify-center gap-4">
+                                <a href="#menu" className="bg-white text-stone-950 font-black px-10 py-5 rounded-2xl hover:bg-red-600 hover:text-white transition-all shadow-2xl uppercase text-sm tracking-widest">Xem thực đơn</a>
+                                <a href="#ai" className="bg-stone-800/80 backdrop-blur-md text-white font-black px-10 py-5 rounded-2xl border border-white/20 hover:bg-white/10 transition-all uppercase text-sm tracking-widest">Tư vấn AI</a>
+                            </div>
+                        </div>
+                    </section>
+
+                    {/* Phần AI Tư Vấn */}
+                    <section id="ai" className="py-32 bg-stone-900 text-white px-6">
+                        <div className="max-w-5xl mx-auto grid md:grid-cols-2 gap-16 items-center">
+                            <div>
+                                <h2 className="text-4xl md:text-5xl font-black mb-6 uppercase tracking-tighter">Seoul Deli <span className="text-red-500 italic">AI Advisor</span></h2>
+                                <p className="text-stone-400 text-lg mb-8 leading-relaxed">Đang phân vân không biết ăn gì? Hãy để trí tuệ nhân tạo của chúng tôi giúp bạn chọn món dựa trên tâm trạng hiện tại của bạn.</p>
+                                <div className="flex items-center space-x-4">
+                                    <div className="flex -space-x-3">
+                                        {[1,2,3,4].map(i => <div key={i} className="w-10 h-10 rounded-full border-2 border-stone-900 bg-stone-700"></div>)}
+                                    </div>
+                                    <span className="text-stone-500 font-bold text-sm uppercase">1,000+ Khách đã thử</span>
+                                </div>
+                            </div>
+
+                            <div className="bg-stone-800 p-8 rounded-[2.5rem] border border-stone-700 shadow-2xl">
+                                <div className="mb-6">
+                                    <label className="block text-[10px] font-black uppercase tracking-widest text-stone-500 mb-4">Tâm trạng của bạn thế nào?</label>
+                                    <textarea 
+                                        value={aiPrompt}
+                                        onChange={(e) => setAiPrompt(e.target.value)}
+                                        className="w-full bg-stone-900 border border-stone-700 rounded-2xl p-5 text-white placeholder-stone-600 focus:outline-none focus:border-red-500 transition-all h-32 text-sm"
+                                        placeholder="Ví dụ: Đang buồn vì crush không rep tin nhắn, muốn ăn gì đó thật cay để tỉnh táo..."
+                                    />
+                                </div>
+                                <button 
+                                    onClick={fetchAiRecommendation}
+                                    disabled={isAiLoading || !aiPrompt.trim()}
+                                    className="w-full bg-red-600 hover:bg-red-700 disabled:bg-stone-700 text-white font-black py-5 rounded-2xl transition-all flex items-center justify-center space-x-3 shadow-lg shadow-red-600/20"
+                                >
+                                    {isAiLoading ? <span className="animate-spin text-xl">⏳</span> : <i data-lucide="sparkles" className="w-5 h-5"></i>}
+                                    <span className="uppercase tracking-widest text-sm">Phân tích ngay</span>
+                                </button>
+
+                                {aiResult && (
+                                    <div className="mt-8 pt-8 border-t border-stone-700 animate-fade-in">
+                                        {aiResult.error ? (
+                                            <p className="text-red-400 text-sm italic">{aiResult.message}</p>
+                                        ) : (
+                                            <>
+                                                <div className="flex items-center space-x-4 mb-4">
+                                                    <div className="w-16 h-16 rounded-xl overflow-hidden shrink-0 border border-stone-700">
+                                                        <img src={MENU_ITEMS.find(i => i.id === aiResult.dishId)?.image} className="w-full h-full object-cover" alt="Gợi ý" />
+                                                    </div>
+                                                    <div>
+                                                        <h4 className="font-black text-white uppercase text-sm leading-tight">{MENU_ITEMS.find(i => i.id === aiResult.dishId)?.name}</h4>
+                                                        <p className="text-xs text-red-500 font-bold mt-1 uppercase tracking-widest">🔥 Cấp độ {aiResult.spiceLevel}</p>
+                                                    </div>
+                                                </div>
+                                                <p className="text-stone-400 text-sm italic mb-6 leading-relaxed">"{aiResult.message}"</p>
+                                                <button 
+                                                    onClick={() => addToCart(MENU_ITEMS.find(i => i.id === aiResult.dishId), aiResult.spiceLevel)}
+                                                    className="w-full bg-white text-stone-950 font-black py-4 rounded-xl text-xs uppercase tracking-widest hover:bg-red-600 hover:text-white transition-all"
+                                                >
+                                                    Thêm ngay vào giỏ
+                                                </button>
+                                            </>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </section>
+
+                    {/* Phần Thực Đơn */}
+                    <section id="menu" className="py-32 max-w-7xl mx-auto px-6">
+                        <div className="text-center mb-20">
+                            <h2 className="text-4xl md:text-6xl font-black text-stone-900 mb-4 uppercase tracking-tighter italic">Signature <span className="text-red-600">Menu</span></h2>
+                            <div className="w-24 h-1.5 bg-red-600 mx-auto rounded-full"></div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
+                            {MENU_ITEMS.map(item => (
+                                <div key={item.id} className="bg-white rounded-[2.5rem] overflow-hidden border border-stone-100 shadow-sm hover:shadow-2xl transition-all duration-500 group">
+                                    <div className="relative h-72 overflow-hidden">
+                                        <img src={item.image} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" alt={item.name} />
+                                        {item.popular && (
+                                            <div className="absolute top-6 left-6 bg-red-600 text-white font-black text-[10px] px-3 py-1.5 rounded-lg uppercase tracking-widest shadow-lg">Seoul Best</div>
+                                        )}
+                                    </div>
+                                    <div className="p-8">
+                                        <h3 className="text-xl font-black text-stone-900 uppercase tracking-tight mb-3">{item.name}</h3>
+                                        <p className="text-stone-500 text-sm leading-relaxed mb-8 h-10 line-clamp-2">{item.description}</p>
+                                        <div className="flex justify-between items-center">
+                                            <span className="text-2xl font-black text-red-600 italic">{formatPrice(item.price)}</span>
+                                            <button 
+                                                onClick={() => addToCart(item)}
+                                                className="bg-stone-900 text-white p-4 rounded-2xl hover:bg-red-600 transition-colors shadow-lg"
+                                            >
+                                                <i data-lucide="plus" className="w-5 h-5"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </section>
+
+                    {/* Phần Chân Trang */}
+                    <footer className="py-20 bg-stone-950 text-white text-center border-t border-stone-900">
+                        <div className="flex justify-center items-center mb-8">
+                            <div className="bg-red-600 p-2 rounded-xl text-white mr-3">
+                                <i data-lucide="utensils" className="w-5 h-5"></i>
+                            </div>
+                            <span className="text-2xl font-black uppercase tracking-tighter">Seoul <span className="text-red-600">Deli</span></span>
+                        </div>
+                        <p className="text-stone-500 text-sm mb-10 font-medium">Mì cay chuẩn vị - Trải nghiệm đẳng cấp Hàn Quốc.</p>
+                        <div className="text-[10px] font-bold uppercase tracking-[0.4em] text-stone-700">
+                            © 2026 SEOUL DELI NOODLES . EXPERIENCE THE HEAT
+                        </div>
+                    </footer>
+                </div>
+            );
+        }
+
+        // Render ứng dụng
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
